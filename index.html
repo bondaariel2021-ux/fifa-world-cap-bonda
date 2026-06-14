@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏆 FIFA World Cup Live Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React and ReactDOM Development CDN -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <!-- Babel CDN to compile JSX in browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700;800&display=swap');
+        body {
+            font-family: 'Assistant', sans-serif;
+            background: #040711;
+        }
+        .bg-worldcup-pattern {
+            background-size: 60px 60px;
+            background-image: radial-gradient(circle, rgba(234, 179, 8, 0.02) 1px, transparent 1px),
+                              radial-gradient(circle, rgba(13, 148, 136, 0.02) 1px, transparent 1px);
+        }
+    </style>
+</head>
+<body class="text-slate-200 antialiased min-h-screen bg-worldcup-pattern">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // מנוע חישוב הניקוד: 3 נק' לתוצאה מדויקת, 1 נק' לכיוון
+        function calcPoints(match) {
+          if (match.status !== 'FT' || match.homeScore === null || match.awayScore === null) return null;
+          if (match.prediction.home === match.homeScore && match.prediction.away === match.awayScore) return 3;
+          if (Math.sign(match.homeScore - match.awayScore) === Math.sign(match.prediction.home - match.prediction.away)) return 1;
+          return 0;
+        }
+
+        function MatchCard({ match }) {
+          const [open, setOpen] = useState(false);
+          const points = calcPoints(match);
+
+          const statusBadge = {
+            NS: { label: 'טרם התחיל', cls: 'bg-slate-900 text-slate-400 border border-slate-800' },
+            LIVE: { label: 'LIVE משודר', cls: 'bg-rose-500 text-white font-extrabold shadow-lg shadow-rose-500/20 animate-pulse' },
+            FT: { label: 'הסתיים', cls: 'bg-teal-950/40 text-teal-400 border border-teal-900/30 font-bold' },
+          }[match.status];
+
+          const pointsStyle = points === 3
+            ? 'text-yellow-400 bg-yellow-500/10 border border-yellow-500/30 shadow-md'
+            : points === 1
+            ? 'text-teal-400 bg-teal-500/10 border border-teal-500/20'
+            : 'text-slate-500 bg-slate-900/60 border border-slate-800';
+
+          return (
+            <div className={`rounded-2xl border transition-all duration-300 bg-slate-900/40 backdrop-blur-md overflow-hidden ${
+              match.status === 'LIVE' ? 'border-rose-500/40 shadow-lg shadow-rose-500/5' : 'border-slate-800/60 hover:border-teal-500/40'
+            }`}>
+              {match.status === 'LIVE' && match.broadcast && (
+                <div className="bg-gradient-to-r from-rose-600 via-orange-500 to-yellow-500 text-slate-950 text-xs font-black px-4 py-1.5 flex items-center gap-1.5 tracking-wide shadow-md">
+                  <span className="w-2 h-2 rounded-full bg-slate-950 animate-ping" />
+                  <span>שידור ישיר כעת: <span className="underline font-black">{match.broadcast}</span></span>
+                </div>
+              )}
+              
+              <div className="p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-xs font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-teal-400 to-yellow-400 bg-slate-950/80 border border-teal-950 px-2.5 py-0.5 rounded-full uppercase">{match.group}</span>
+                  <span className={`text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-full ${statusBadge.cls}`}>{statusBadge.label}</span>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 my-4">
+                  <div className="flex-1 text-center font-extrabold text-slate-100 text-sm sm:text-base tracking-tight">{match.home}</div>
+                  
+                  <div className="flex flex-col items-center justify-center px-4 py-2 rounded-xl bg-slate-950 border border-slate-800/80 shadow-inner min-w-[95px]">
+                    {match.status === 'NS' ? (
+                      <div className="flex flex-col items-center">
+                        <span className="text-teal-400 font-black text-xs tracking-wider">VS</span>
+                        {match.broadcast && <span className="text-[9px] text-slate-500 mt-0.5 font-medium">{match.broadcast}</span>}
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <span className={`text-xl sm:text-2xl font-black tabular-nums ${match.status === 'LIVE' ? 'text-rose-400' : 'text-white'}`}>{match.homeScore}</span>
+                        <span className="text-slate-700 font-black text-lg">-</span>
+                        <span className={`text-xl sm:text-2xl font-black tabular-nums ${match.status === 'LIVE' ? 'text-rose-400' : 'text-white'}`}>{match.awayScore}</span>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="flex-1 text-center font-extrabold text-slate-100 text-sm sm:text-base tracking-tight">{match.away}</div>
+                </div>
+
+                {match.scorers && match.scorers.length > 0 && (
+                  <div className="text-[11px] text-slate-400 bg-slate-950/40 rounded-xl p-2.5 mb-3 border border-slate-900 grid grid-cols-2 gap-x-4 gap-y-1">
+                    {match.scorers.map((s, idx) => (
+                      <div key={idx} className="flex items-center gap-1 text-slate-400">
+                        <span>⚽ {s.player} ({s.minute}')</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mt-2 pt-3.5 border-t border-slate-800/60 flex items-center justify-between text-xs sm:text-sm">
+                  <div className="flex items-center gap-2 text-slate-400">
+                    <span className="font-medium">ההימור שלך:</span>
+                    <span className="bg-slate-950 text-yellow-400 border border-slate-800 px-2.5 py-0.5 rounded-lg font-mono font-black tracking-widest text-sm">
+                      {match.prediction.home} - {match.prediction.away}
+                    </span>
+                  </div>
+                  {points !== null && (
+                    <span className={`flex items-center gap-1.5 font-black text-xs px-3 py-1 rounded-xl shadow-inner ${pointsStyle}`}>
+                      {points === 3 ? "🎯 בול! (+3)" : points === 1 ? "💪 כיוון נכון (+1)" : '0 נקודות'}
+                    </span>
+                  )}
+                </div>
+
+                {match.status === 'FT' && match.summary && (
+                  <div className="mt-3 pt-2.5 border-t border-slate-800/40">
+                    <button onClick={() => setOpen(!open)} className="text-xs font-bold text-teal-400 hover:text-teal-300 transition-colors flex items-center gap-1">
+                      {open ? 'הסתר תקציר משחק' : 'הצג תקציר משחק רשמי'}
+                    </button>
+                    {open && <p className="mt-2 text-xs sm:text-sm text-slate-300 leading-relaxed bg-slate-950/60 p-4 rounded-xl border border-slate-850 shadow-inner">{match.summary}</p>}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        }
+
+        function App() {
+          const [matches, setMatches] = useState([]);
+          const [tab, setTab] = useState('dashboard');
+          const [error, setError] = useState(false);
+
+          useEffect(() => {
+            fetch('./data.json')
+              .then(res => {
+                if (!res.ok) throw new Error();
+                return res.json();
+              })
+              .then(data => setMatches(data))
+              .catch(err => {
+                console.error("שגיאה בטעינת הנתונים:", err);
+                setError(true);
+              });
+          }, []);
+
+          const { activeMatches, pastMatches } = useMemo(() => {
+            return {
+              activeMatches: matches.filter(m => m.status === 'LIVE' || m.status === 'NS'),
+              pastMatches: matches.filter(m => m.status === 'FT')
+            };
+          }, [matches]);
+
+          const stats = useMemo(() => {
+            let total = 0, exactCount = 0, outcomeCount = 0, played = 0;
+            matches.forEach(m => {
+              const p = calcPoints(m);
+              if (p === null) return;
+              played++; total += p;
+              if (p === 3) exactCount++;
+              else if (p === 1) outcomeCount++;
+            });
+            return { total, exactCount, outcomeCount, played };
+          }, [matches]);
+
+          return (
+            <div className="min-h-screen">
+              {/* Header */}
+              <header className="border-b border-slate-800/80 sticky top-0 bg-slate-950/80 backdrop-blur-xl z-50 shadow-lg">
+                <div className="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-400 via-yellow-500 to-rose-500 flex items-center justify-center text-lg shadow-xl shadow-teal-500/10 font-bold text-slate-950">🏆</div>
+                    <div>
+                      <h1 className="font-black text-sm sm:text-base text-transparent bg-clip-text bg-gradient-to-r from-white via-slate-200 to-teal-300 tracking-tight">FIFA WORLD CUP LIVE</h1>
+                      <p className="text-[10px] text-yellow-500/90 font-extrabold tracking-wider uppercase">צבעי הטורניר הרשמיים</p>
+                    </div>
+                  </div>
+                  <nav className="flex gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800/60">
+                    <button onClick={() => setTab('dashboard')} className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-black transition-all tracking-wide ${tab === 'dashboard' ? 'bg-gradient-to-r from-teal-500 to-teal-600 text-slate-950 shadow-md' : 'text-slate-400 hover:text-slate-200'}`}>משחקים וסיכומים</button>
+                    <button onClick={() => setTab('stats')} className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-black transition-all tracking-wide ${tab === 'stats' ? 'bg-gradient-to-r from-teal-500 to-teal-600 text-slate-950 shadow-md' : 'text-slate-400 hover:text-slate-200'}`}>הימורים ונקודות</button>
+                  </nav>
+                </div>
+              </header>
+
+              {/* Main Content */}
+              <main className="max-w-2xl mx-auto px-4 py-8">
+                {error && (
+                  <div className="bg-amber-500/10 border border-amber-500/20 rounded-2xl p-4 text-center text-xs sm:text-sm text-amber-400 mb-6">
+                    ⚠️ דפדפנים חוסמים קריאת נתונים מקומית מהמחשב. <strong>העלה את התיקייה ל-Netlify</strong> כדי לראות את המשחקים והניקוד חי באינטרנט!
+                  </div>
+                )}
+
+                {tab === 'dashboard' && (
+                  <div className="space-y-8">
+                    {activeMatches.length > 0 && (
+                      <section>
+                        <div className="mb-4 px-1 bg-gradient-to-r from-teal-500/10 to-transparent p-2 rounded-xl border-r-4 border-teal-500">
+                          <h2 className="text-xs font-black tracking-wider text-teal-400 uppercase">משחקים פעילים / בקרוב במגרש</h2>
+                        </div>
+                        <div className="grid gap-4">{activeMatches.map(m => <MatchCard key={m.id} match={m} />)}</div>
+                      </section>
+                    )}
+                    {pastMatches.length > 0 && (
+                      <section>
+                        <div className="mb-4 px-1 bg-gradient-to-r from-yellow-500/10 to-transparent p-2 rounded-xl border-r-4 border-yellow-500 mt-6">
+                          <h2 className="text-xs font-black tracking-wider text-yellow-400 uppercase">משחקים שהסתיימו (תקצירים וניקוד)</h2>
+                        </div>
+                        <div className="grid gap-4">{pastMatches.map(m => <MatchCard key={m.id} match={m} />)}</div>
+                      </section>
+                    )}
+                  </div>
+                )}
+
+                {tab === 'stats' && (
+                  <div className="space-y-6">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                      <div className="rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800/80 p-5 shadow-lg flex flex-col justify-between">
+                        <div className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-amber-500 tabular-nums mb-1">{stats.total} מתוך {stats.played * 3}</div>
+                        <div className="text-[11px] text-slate-400 font-bold tracking-wide uppercase">סה"כ נקודות</div>
+                      </div>
+                      <div className="rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800/80 p-5 shadow-lg flex flex-col justify-between">
+                        <div className="text-2xl font-black text-yellow-400 tabular-nums mb-1">{stats.exactCount}</div>
+                        <div className="text-[11px] text-slate-400 font-bold tracking-wide uppercase">תוצאה מדויקת (בול)</div>
+                      </div>
+                      <div className="rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800/80 p-5 shadow-lg flex flex-col justify-between">
+                        <div className="text-2xl font-black text-teal-400 tabular-nums mb-1">{stats.outcomeCount}</div>
+                        <div className="text-[11px] text-slate-400 font-bold tracking-wide uppercase">ניחושי כיוון</div>
+                      </div>
+                      <div className="rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800/80 p-5 shadow-lg flex flex-col justify-between">
+                        <div className="text-2xl font-black text-slate-300 tabular-nums mb-1">{stats.played}</div>
+                        <div className="text-[11px] text-slate-400 font-bold tracking-wide uppercase">משחקים מעודכנים</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </main>
+            </div>
+          );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
